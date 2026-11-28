@@ -1,0 +1,58 @@
+Voiceprint 第三方组件与模型声明（NOTICE）
+============================================================
+
+本插件包含或依赖以下第三方组件与模型。分发本插件（含预编译库与模型权重）时，
+必须保留本文件与各许可证原文。
+
+------------------------------------------------------------
+1. sherpa-onnx
+------------------------------------------------------------
+用途：声纹 embedding 推理运行时（C API）
+版本：见 docs/voiceprint-step4-embedding.md 中固定说明（按 upstream release tag 固定）
+许可证：Apache License 2.0
+来源：https://github.com/k2-fsa/sherpa-onnx
+版权：Copyright 2022-2025 k2-fsa / sherpa-onnx contributors
+修改说明：本仓库未修改 sherpa-onnx 源码，仅以 C API 静态链接。
+
+------------------------------------------------------------
+2. ONNX Runtime
+------------------------------------------------------------
+用途：sherpa-onnx 内部的 ONNX 推理后端
+许可证：MIT
+来源：https://github.com/microsoft/onnxruntime
+版权：Copyright (c) Microsoft Corporation
+说明：随 sherpa-onnx 的预编译库一并分发，未单独修改。
+
+------------------------------------------------------------
+3. godot-cpp
+------------------------------------------------------------
+用途：Godot 4 GDExtension 的 C++ 绑定
+许可证：MIT
+来源：https://github.com/godotengine/godot-cpp
+版权：Copyright (c) 2017-2025 Godot Engine contributors / Juan Linietsky, Ariel Manzur
+
+------------------------------------------------------------
+4. 3D-Speaker CAM++ 声纹模型权重（models/ 下的 .onnx）
+------------------------------------------------------------
+模型：iic/speech_campplus_sv_zh-cn_16k-common（CAM++，16 kHz，192 维 embedding）
+许可证：Apache License 2.0（允许商用与再分发）
+模型卡片：https://modelscope.cn/models/iic/speech_campplus_sv_zh-cn_16k-common
+上游代码库：https://github.com/modelscope/3D-Speaker
+ONNX 镜像来源：
+  https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models
+  （该 release tag 拼写少一个 i，为上游原文）
+版权归属：Alibaba DAMO Academy / 3D-Speaker contributors
+修改说明：本仓库为原样镜像，未做量化或再训练；文件 SHA256 见 models/MANIFEST.json。
+许可证原文：见本目录 LICENSE-CAMPPHUS（由 tools/fetch_models.py 拉取 Apache-2.0 全文）
+
+------------------------------------------------------------
+5. 可选模型（models/optional/，默认不含任何文件）
+------------------------------------------------------------
+WeSpeaker ResNet34-LM 权重遵循其训练数据集的许可证（VoxCeleb 版为 CC-BY-4.0，需署名），
+与默认模型的 Apache-2.0 不同，因此**不随本仓库分发**。使用者自行下载时须遵守对应条款。
+
+------------------------------------------------------------
+数据与隐私
+------------------------------------------------------------
+声纹属于生物识别信息。本插件默认只在本地存储 embedding，不联网、不上传。
+集成到产品时请向最终用户提供知情同意提示，并遵守当地关于生物识别数据的规定。

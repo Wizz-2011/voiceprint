@@ -1,0 +1,170 @@
+[gd_scene load_steps=2 format=3 uid="uid://c5enrollverify01"]
+
+[ext_resource type="Script" path="res://examples/enroll_verify/enroll_verify.gd" id="1_ev"]
+
+[node name="Node2D" type="Node2D"]
+script = ExtResource("1_ev")
+
+[node name="voiceprint" type="Voiceprint" parent="."]
+
+[node name="UI" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SpeakerIdLabel" type="Label" parent="UI"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 20.0
+offset_right = 124.0
+offset_bottom = 44.0
+text = "speaker_id"
+
+[node name="SpeakerIdEdit" type="LineEdit" parent="UI"]
+layout_mode = 0
+offset_left = 130.0
+offset_top = 16.0
+offset_right = 380.0
+offset_bottom = 52.0
+placeholder_text = "例如 alice"
+
+[node name="ConsentCheck" type="CheckBox" parent="UI"]
+layout_mode = 0
+offset_left = 396.0
+offset_top = 16.0
+offset_right = 900.0
+offset_bottom = 52.0
+text = "我已获得该说话人同意，并知悉声纹只在本地保存、不上传"
+
+[node name="WavPathLabel" type="Label" parent="UI"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 68.0
+offset_right = 124.0
+offset_bottom = 92.0
+text = "WAV 路径"
+
+[node name="WavPathEdit" type="LineEdit" parent="UI"]
+layout_mode = 0
+offset_left = 130.0
+offset_top = 64.0
+offset_right = 900.0
+offset_bottom = 100.0
+placeholder_text = "可选：user://voiceprint_capture_xxx.wav 或绝对路径；留空则用麦克风已采集的数据"
+
+[node name="LoadModelButton" type="Button" parent="UI"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 112.0
+offset_right = 164.0
+offset_bottom = 148.0
+text = "加载模型"
+
+[node name="StartCaptureButton" type="Button" parent="UI"]
+layout_mode = 0
+offset_left = 176.0
+offset_top = 112.0
+offset_right = 316.0
+offset_bottom = 148.0
+text = "开始采集"
+
+[node name="StopCaptureButton" type="Button" parent="UI"]
+layout_mode = 0
+offset_left = 328.0
+offset_top = 112.0
+offset_right = 468.0
+offset_bottom = 148.0
+text = "停止采集"
+
+[node name="EnrollButton" type="Button" parent="UI"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 156.0
+offset_right = 164.0
+offset_bottom = 192.0
+text = "注册（麦克风）"
+
+[node name="VerifyButton" type="Button" parent="UI"]
+layout_mode = 0
+offset_left = 176.0
+offset_top = 156.0
+offset_right = 316.0
+offset_bottom = 192.0
+text = "验证（麦克风）"
+
+[node name="IdentifyButton" type="Button" parent="UI"]
+layout_mode = 0
+offset_left = 328.0
+offset_top = 156.0
+offset_right = 468.0
+offset_bottom = 192.0
+text = "识别（麦克风）"
+
+[node name="EnrollFromWavButton" type="Button" parent="UI"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 200.0
+offset_right = 164.0
+offset_bottom = 236.0
+text = "注册（WAV）"
+
+[node name="VerifyFromWavButton" type="Button" parent="UI"]
+layout_mode = 0
+offset_left = 176.0
+offset_top = 200.0
+offset_right = 316.0
+offset_bottom = 236.0
+text = "验证（WAV）"
+
+[node name="IdentifyFromWavButton" type="Button" parent="UI"]
+layout_mode = 0
+offset_left = 328.0
+offset_top = 200.0
+offset_right = 468.0
+offset_bottom = 236.0
+text = "识别（WAV）"
+
+[node name="RemoveButton" type="Button" parent="UI"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 244.0
+offset_right = 164.0
+offset_bottom = 280.0
+text = "删除该说话人"
+
+[node name="ListButton" type="Button" parent="UI"]
+layout_mode = 0
+offset_left = 176.0
+offset_top = 244.0
+offset_right = 316.0
+offset_bottom = 280.0
+text = "列出已注册"
+
+[node name="ClearAllButton" type="Button" parent="UI"]
+layout_mode = 0
+offset_left = 328.0
+offset_top = 244.0
+offset_right = 468.0
+offset_bottom = 280.0
+text = "清空全部"
+
+[node name="StatusLabel" type="Label" parent="UI"]
+layout_mode = 0
+offset_left = 480.0
+offset_top = 112.0
+offset_right = 1128.0
+offset_bottom = 280.0
+text = "状态：未初始化"
+autowrap_mode = 3
+
+[node name="LogLabel" type="Label" parent="UI"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 292.0
+offset_right = 1128.0
+offset_bottom = 640.0
+text = ""
+autowrap_mode = 3

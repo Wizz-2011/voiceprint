@@ -1,0 +1,28 @@
+Apache License 2.0 —— CAM++ 声纹模型权重
+============================================================
+
+本文件用于存放 Apache License 2.0 的**完整正文**，适用于：
+
+  models/3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx
+
+上游：
+  代码库    https://github.com/modelscope/3D-Speaker
+  模型卡片  https://modelscope.cn/models/iic/speech_campplus_sv_zh-cn_16k-common
+  ONNX 镜像 https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models
+  版权      Alibaba DAMO Academy / 3D-Speaker contributors
+
+如何获取完整正文（任选一种）：
+
+  1. 运行脚本（推荐，会自动下载并覆盖本文件）：
+       python tools/fetch_models.py
+     该脚本会把 https://www.apache.org/licenses/LICENSE-2.0.txt 的内容写入本文件。
+
+  2. 手动下载：
+       curl -L https://www.apache.org/licenses/LICENSE-2.0.txt -o models/LICENSE-CAMPPHUS
+
+  3. 浏览器打开 https://www.apache.org/licenses/LICENSE-2.0 ，
+     复制全文保存到本文件。
+
+注意：
+  - 在 LICENSE-CAMPPHUS 补齐全文之前，本仓库的权重分发材料不完整，请勿对外发布。
+  - 不要删除本说明中的来源与版权信息；补齐正文后可保留本说明作为附录。

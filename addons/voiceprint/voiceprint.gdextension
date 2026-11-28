@@ -1,0 +1,59 @@
+; Voiceprint GDExtension 描述文件
+; 说明：
+; 1. entry_symbol 必须与 src/voiceprint.cpp 中 GDE_EXPORT 导出的初始化函数名完全一致。
+; 2. compatibility_minimum = "4.7" 表示最低支持 Godot 4.7；低于该版本不会加载。
+; 3. 库文件统一放在 addons/voiceprint/lib/<平台>/<架构>/ 下，命名含平台与 target 便于人工排查。
+; 4. 本里程碑（里程碑 2）只承诺桌面三平台 + Android 的产物；iOS 与 Web 仅保留占位条目，
+;    对应行被注释，未产出文件前不会尝试加载，也不会产生多余报错。
+; 5. 构建产物默认先输出到 addons/voiceprint/bin/（被 .gitignore 忽略），
+;    验收后再由脚本复制到 lib/ 入库，避免把本机调试二进制提交进仓库。
+
+[configuration]
+
+entry_symbol = "voiceprint_library_init"
+compatibility_minimum = "4.7"
+reloadable = true
+
+[libraries]
+
+; ---------------- Windows ----------------
+windows.debug.x86_64 = "res://addons/voiceprint/lib/windows/x86_64/voiceprint.windows.debug.x86_64.dll"
+windows.release.x86_64 = "res://addons/voiceprint/lib/windows/x86_64/voiceprint.windows.release.x86_64.dll"
+
+; ---------------- Linux ----------------
+linux.debug.x86_64 = "res://addons/voiceprint/lib/linux/x86_64/libvoiceprint.linux.debug.x86_64.so"
+linux.release.x86_64 = "res://addons/voiceprint/lib/linux/x86_64/libvoiceprint.linux.release.x86_64.so"
+
+; ---------------- macOS ----------------
+; 若需要通用二进制（arm64 + x86_64 合一），可用 lipo -create 合并后只保留 macos.debug / macos.release 两行。
+; 分架构键名（macos.debug.arm64 形式）在 Godot 4.x 中受支持，具体键名解析规则需查证：
+;   https://docs.godotengine.org/en/latest/tutorials/scripting/gdextension/gdextension_file.html
+macos.debug.arm64 = "res://addons/voiceprint/lib/macos/arm64/libvoiceprint.macos.debug.arm64.dylib"
+macos.release.arm64 = "res://addons/voiceprint/lib/macos/arm64/libvoiceprint.macos.release.arm64.dylib"
+macos.debug.x86_64 = "res://addons/voiceprint/lib/macos/x86_64/libvoiceprint.macos.debug.x86_64.dylib"
+macos.release.x86_64 = "res://addons/voiceprint/lib/macos/x86_64/libvoiceprint.macos.release.x86_64.dylib"
+
+; ---------------- Android ----------------
+android.debug.arm64-v8a = "res://addons/voiceprint/lib/android/arm64-v8a/libvoiceprint.android.debug.arm64-v8a.so"
+android.release.arm64-v8a = "res://addons/voiceprint/lib/android/arm64-v8a/libvoiceprint.android.release.arm64-v8a.so"
+android.debug.armeabi-v7a = "res://addons/voiceprint/lib/android/armeabi-v7a/libvoiceprint.android.debug.armeabi-v7a.so"
+android.release.armeabi-v7a = "res://addons/voiceprint/lib/android/armeabi-v7a/libvoiceprint.android.release.armeabi-v7a.so"
+android.debug.x86_64 = "res://addons/voiceprint/lib/android/x86_64/libvoiceprint.android.debug.x86_64.so"
+android.release.x86_64 = "res://addons/voiceprint/lib/android/x86_64/libvoiceprint.android.release.x86_64.so"
+
+; ---------------- iOS（占位：本里程碑不产出） ----------------
+; iOS 上的 GDExtension 必须是静态链接（.xcframework / .a），不能是动态库。
+; 需要 Xcode 交叉编译并加入导出工程的链接列表，最终产物形态与键名需查证：
+;   https://docs.godotengine.org/en/latest/tutorials/platform/ios/index.html
+; 启用时取消下面两行注释并按实际产物路径填写：
+; ios.debug = "res://addons/voiceprint/lib/ios/voiceprint.ios.debug.xcframework"
+; ios.release = "res://addons/voiceprint/lib/ios/voiceprint.ios.release.xcframework"
+
+; ---------------- Web（占位：本里程碑不产出） ----------------
+; Web 侧需要 emscripten 交叉编译出 wasm side module，且导出模板必须开启
+; variant/extensions_support；wasm32 键名与单线程限制需查证：
+;   https://docs.godotengine.org/en/latest/tutorials/export/exporting_for_web.html
+; 本插件在 Web 上的定位是“离线 WAV 分析”，实时麦克风接口会返回 PLATFORM_UNSUPPORTED。
+; 启用时取消下面两行注释并按实际产物路径填写：
+; web.debug.wasm32 = "res://addons/voiceprint/lib/web/libvoiceprint.web.debug.wasm"
+; web.release.wasm32 = "res://addons/voiceprint/lib/web/libvoiceprint.web.release.wasm"
