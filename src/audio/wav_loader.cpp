@@ -71,7 +71,7 @@ bool WavLoader::load(const String &p_path, WavData &r_data, String &r_error) {
 	r_data = WavData();
 
 	Error error = OK;
-	const PackedByteArray bytes = FileAccess::get_file_as_bytes(p_path, &error);
+	const PackedByteArray bytes = FileAccess::get_file_as_bytes(p_path);
 	if (error != OK || bytes.is_empty()) {
 		r_error = String("无法读取文件（错误码 ") + String::num_int64(static_cast<int64_t>(error)) + "）：" + p_path;
 		return false;
