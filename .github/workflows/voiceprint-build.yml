@@ -33,6 +33,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip scons
+
       - name: Fetch model and license
         run: python tools/fetch_models.py
 
@@ -59,6 +62,11 @@ jobs:
           lfs: true
           submodules: recursive
 
+      - name: Install godot-cpp
+        run: |
+          rm -rf thirdparty/godot-cpp
+          git clone --depth 1 https://github.com/godotengine/godot-cpp.git thirdparty/godot-cpp
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -74,7 +82,7 @@ jobs:
           sudo apt-get install -y build-essential scons curl bzip2
           python -m pip install --upgrade pip scons
 
-      - name: Download sherpa-onnx
+      - name: Download and configure sherpa-onnx
         run: |
           set -e
           curl -fL \
@@ -82,23 +90,13 @@ jobs:
             -o sherpa.tar.bz2
           mkdir -p thirdparty/sherpa-onnx
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
-          find thirdparty/sherpa-onnx -type f |
-            sort | grep -E 'c-api.h|libsherpa|libonnxruntime' || true
-
-      - name: Configure sherpa-onnx
-        run: |
-          set -e
           HEADER=$(find thirdparty/sherpa-onnx -type f -name c-api.h | head -1)
           SHERPA=$(find thirdparty/sherpa-onnx -type f -name 'libsherpa-onnx-c-api.so*' | head -1)
           ORT=$(find thirdparty/sherpa-onnx -type f -name 'libonnxruntime.so*' | head -1)
-
           test -n "$HEADER"
           test -n "$SHERPA"
           test -n "$ORT"
-
-          mkdir -p \
-            thirdparty/sherpa-onnx/sherpa-onnx/c-api \
-            thirdparty/sherpa-onnx/build/linux/x86_64
+          mkdir -p thirdparty/sherpa-onnx/sherpa-onnx/c-api thirdparty/sherpa-onnx/build/linux/x86_64
           cp "$HEADER" thirdparty/sherpa-onnx/sherpa-onnx/c-api/c-api.h
           cp "$SHERPA" thirdparty/sherpa-onnx/build/linux/x86_64/libsherpa-onnx-c-api.so
           cp "$ORT" thirdparty/sherpa-onnx/build/linux/x86_64/libonnxruntime.so
@@ -125,6 +123,12 @@ jobs:
           lfs: true
           submodules: recursive
 
+      - name: Install godot-cpp
+        shell: bash
+        run: |
+          rm -rf thirdparty/godot-cpp
+          git clone --depth 1 https://github.com/godotengine/godot-cpp.git thirdparty/godot-cpp
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -146,38 +150,22 @@ jobs:
             -OutFile sherpa.tar.bz2
           New-Item -ItemType Directory -Force thirdparty/sherpa-onnx | Out-Null
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
-          Get-ChildItem thirdparty/sherpa-onnx -Recurse -File |
-            Where-Object Name -Match "c-api\.h|sherpa-onnx-c-api|onnxruntime" |
-            Select-Object -First 100 FullName
-
-      - name: Configure sherpa-onnx
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-
-          $header = Get-ChildItem thirdparty/sherpa-onnx -Recurse -Filter c-api.h |
-            Select-Object -First 1
+          $header = Get-ChildItem thirdparty/sherpa-onnx -Recurse -Filter c-api.h | Select-Object -First 1
           $api = Get-ChildItem thirdparty/sherpa-onnx -Recurse -File |
             Where-Object { $_.Name -match "^sherpa-onnx-c-api\.(lib|dll)$" } |
             Select-Object -First 1
           $ort = Get-ChildItem thirdparty/sherpa-onnx -Recurse -File |
             Where-Object { $_.Name -match "^onnxruntime\.(lib|dll)$" } |
             Select-Object -First 1
-
           if (-not $header -or -not $api -or -not $ort) {
-            Get-ChildItem thirdparty/sherpa-onnx -Recurse |
-              Select-Object -First 200 FullName
             throw "Could not locate required Windows sherpa-onnx files"
           }
-
           New-Item -ItemType Directory -Force `
             thirdparty/sherpa-onnx/build/windows/x86_64,
             thirdparty/sherpa-onnx/sherpa-onnx/c-api | Out-Null
           Copy-Item $header.FullName thirdparty/sherpa-onnx/sherpa-onnx/c-api/c-api.h
-          Copy-Item $api.FullName `
-            "thirdparty/sherpa-onnx/build/windows/x86_64/$($api.Name)"
-          Copy-Item $ort.FullName `
-            "thirdparty/sherpa-onnx/build/windows/x86_64/$($ort.Name)"
+          Copy-Item $api.FullName "thirdparty/sherpa-onnx/build/windows/x86_64/$($api.Name)"
+          Copy-Item $ort.FullName "thirdparty/sherpa-onnx/build/windows/x86_64/$($ort.Name)"
 
       - name: Build Windows release
         shell: pwsh
@@ -202,6 +190,11 @@ jobs:
           lfs: true
           submodules: recursive
 
+      - name: Install godot-cpp
+        run: |
+          rm -rf thirdparty/godot-cpp
+          git clone --depth 1 https://github.com/godotengine/godot-cpp.git thirdparty/godot-cpp
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -222,29 +215,18 @@ jobs:
             -o sherpa.tar.bz2
           mkdir -p thirdparty/sherpa-onnx
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
-          find thirdparty/sherpa-onnx -type f |
-            sort | grep -E 'c-api.h|libsherpa|libonnxruntime' || true
-
-      - name: Configure sherpa-onnx
-        run: |
-          set -e
           HEADER=$(find thirdparty/sherpa-onnx -type f -name c-api.h | head -1)
           SHERPA=$(find thirdparty/sherpa-onnx -type f -name 'libsherpa-onnx-c-api*.dylib*' | head -1)
           ORT=$(find thirdparty/sherpa-onnx -type f -name 'libonnxruntime*.dylib*' | head -1)
-
           test -n "$HEADER"
           test -n "$SHERPA"
           test -n "$ORT"
-
           mkdir -p thirdparty/sherpa-onnx/sherpa-onnx/c-api
           cp "$HEADER" thirdparty/sherpa-onnx/sherpa-onnx/c-api/c-api.h
-
           for arch in arm64 x86_64; do
             mkdir -p "thirdparty/sherpa-onnx/build/macos/$arch"
-            cp "$SHERPA" \
-              "thirdparty/sherpa-onnx/build/macos/$arch/libsherpa-onnx-c-api.dylib"
-            cp "$ORT" \
-              "thirdparty/sherpa-onnx/build/macos/$arch/libonnxruntime.dylib"
+            cp "$SHERPA" "thirdparty/sherpa-onnx/build/macos/$arch/libsherpa-onnx-c-api.dylib"
+            cp "$ORT" "thirdparty/sherpa-onnx/build/macos/$arch/libonnxruntime.dylib"
           done
 
       - name: Build macOS arm64
@@ -272,6 +254,11 @@ jobs:
           lfs: true
           submodules: recursive
 
+      - name: Install godot-cpp
+        run: |
+          rm -rf thirdparty/godot-cpp
+          git clone --depth 1 https://github.com/godotengine/godot-cpp.git thirdparty/godot-cpp
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -287,7 +274,7 @@ jobs:
           sudo apt-get install -y build-essential scons curl bzip2
           python -m pip install --upgrade pip scons
 
-      - name: Download sherpa-onnx
+      - name: Download and configure sherpa-onnx
         run: |
           set -e
           curl -fL \
@@ -295,35 +282,18 @@ jobs:
             -o sherpa.tar.bz2
           mkdir -p thirdparty/sherpa-onnx
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
-          find thirdparty/sherpa-onnx -type f |
-            sort | grep -E 'c-api.h|libsherpa|libonnxruntime' || true
-
-      - name: Configure sherpa-onnx
-        run: |
-          set -e
           HEADER=$(find thirdparty/sherpa-onnx -type f -name c-api.h | head -1)
           test -n "$HEADER"
-
           mkdir -p thirdparty/sherpa-onnx/sherpa-onnx/c-api
           cp "$HEADER" thirdparty/sherpa-onnx/sherpa-onnx/c-api/c-api.h
-
           for abi in arm64-v8a armeabi-v7a x86_64; do
             mkdir -p "thirdparty/sherpa-onnx/build/android/$abi"
-
-            SHERPA=$(find thirdparty/sherpa-onnx -type f \
-              -path "*/$abi/*" \
-              -name 'libsherpa-onnx-c-api.so' | head -1)
-            ORT=$(find thirdparty/sherpa-onnx -type f \
-              -path "*/$abi/*" \
-              -name 'libonnxruntime.so' | head -1)
-
+            SHERPA=$(find thirdparty/sherpa-onnx -type f -path "*/$abi/*" -name 'libsherpa-onnx-c-api.so' | head -1)
+            ORT=$(find thirdparty/sherpa-onnx -type f -path "*/$abi/*" -name 'libonnxruntime.so' | head -1)
             test -n "$SHERPA"
             test -n "$ORT"
-
-            cp "$SHERPA" \
-              "thirdparty/sherpa-onnx/build/android/$abi/libsherpa-onnx-c-api.so"
-            cp "$ORT" \
-              "thirdparty/sherpa-onnx/build/android/$abi/libonnxruntime.so"
+            cp "$SHERPA" "thirdparty/sherpa-onnx/build/android/$abi/libsherpa-onnx-c-api.so"
+            cp "$ORT" "thirdparty/sherpa-onnx/build/android/$abi/libonnxruntime.so"
           done
 
       - uses: android-actions/setup-android@v3
@@ -356,6 +326,11 @@ jobs:
           lfs: true
           submodules: recursive
 
+      - name: Install godot-cpp
+        run: |
+          rm -rf thirdparty/godot-cpp
+          git clone --depth 1 https://github.com/godotengine/godot-cpp.git thirdparty/godot-cpp
+
       - uses: actions/download-artifact@v4
         with:
           pattern: voiceprint-*
@@ -363,20 +338,12 @@ jobs:
 
       - name: Collect platform artifacts
         run: |
-          mkdir -p \
-            addons/voiceprint/lib/linux \
-            addons/voiceprint/lib/windows \
-            addons/voiceprint/lib/macos \
-            addons/voiceprint/lib/android
+          mkdir -p addons/voiceprint/lib/linux addons/voiceprint/lib/windows addons/voiceprint/lib/macos addons/voiceprint/lib/android
           cp -a build-artifacts/voiceprint-models/models/. models/
-          cp -a build-artifacts/voiceprint-linux-x86_64/. \
-            addons/voiceprint/lib/linux/x86_64/
-          cp -a build-artifacts/voiceprint-windows-x86_64/. \
-            addons/voiceprint/lib/windows/x86_64/
-          cp -a build-artifacts/voiceprint-macos/. \
-            addons/voiceprint/lib/macos/
-          cp -a build-artifacts/voiceprint-android/. \
-            addons/voiceprint/lib/android/
+          cp -a build-artifacts/voiceprint-linux-x86_64/. addons/voiceprint/lib/linux/x86_64/
+          cp -a build-artifacts/voiceprint-windows-x86_64/. addons/voiceprint/lib/windows/x86_64/
+          cp -a build-artifacts/voiceprint-macos/. addons/voiceprint/lib/macos/
+          cp -a build-artifacts/voiceprint-android/. addons/voiceprint/lib/android/
 
       - uses: actions/setup-python@v5
         with:
