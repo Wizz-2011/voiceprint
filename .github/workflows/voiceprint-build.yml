@@ -33,9 +33,6 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install dependencies
-        run: python -m pip install --upgrade pip scons
-
       - name: Fetch model and license
         run: python tools/fetch_models.py
 
@@ -90,19 +87,24 @@ jobs:
             -o sherpa.tar.bz2
           mkdir -p thirdparty/sherpa-onnx
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
+
           HEADER=$(find thirdparty/sherpa-onnx -type f -name c-api.h | head -1)
           SHERPA=$(find thirdparty/sherpa-onnx -type f -name 'libsherpa-onnx-c-api.so*' | head -1)
           ORT=$(find thirdparty/sherpa-onnx -type f -name 'libonnxruntime.so*' | head -1)
+
           test -n "$HEADER"
           test -n "$SHERPA"
           test -n "$ORT"
-          mkdir -p thirdparty/sherpa-onnx/sherpa-onnx/c-api thirdparty/sherpa-onnx/build/linux/x86_64
+
+          mkdir -p \
+            thirdparty/sherpa-onnx/sherpa-onnx/c-api \
+            thirdparty/sherpa-onnx/build/linux/x86_64
           cp "$HEADER" thirdparty/sherpa-onnx/sherpa-onnx/c-api/c-api.h
           cp "$SHERPA" thirdparty/sherpa-onnx/build/linux/x86_64/libsherpa-onnx-c-api.so
           cp "$ORT" thirdparty/sherpa-onnx/build/linux/x86_64/libonnxruntime.so
 
       - name: Build Linux release
-        run: scons platform=linux target=release arch=x86_64 sherpa_onnx=yes
+        run: scons platform=linux target=template_release arch=x86_64 sherpa_onnx=yes
 
       - name: Publish Linux library
         run: python tools/publish_libs.py
@@ -141,7 +143,7 @@ jobs:
       - name: Install SCons
         run: python -m pip install --upgrade pip scons
 
-      - name: Download sherpa-onnx
+      - name: Download and configure sherpa-onnx
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -150,16 +152,20 @@ jobs:
             -OutFile sherpa.tar.bz2
           New-Item -ItemType Directory -Force thirdparty/sherpa-onnx | Out-Null
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
-          $header = Get-ChildItem thirdparty/sherpa-onnx -Recurse -Filter c-api.h | Select-Object -First 1
+
+          $header = Get-ChildItem thirdparty/sherpa-onnx -Recurse -Filter c-api.h |
+            Select-Object -First 1
           $api = Get-ChildItem thirdparty/sherpa-onnx -Recurse -File |
             Where-Object { $_.Name -match "^sherpa-onnx-c-api\.(lib|dll)$" } |
             Select-Object -First 1
           $ort = Get-ChildItem thirdparty/sherpa-onnx -Recurse -File |
             Where-Object { $_.Name -match "^onnxruntime\.(lib|dll)$" } |
             Select-Object -First 1
+
           if (-not $header -or -not $api -or -not $ort) {
             throw "Could not locate required Windows sherpa-onnx files"
           }
+
           New-Item -ItemType Directory -Force `
             thirdparty/sherpa-onnx/build/windows/x86_64,
             thirdparty/sherpa-onnx/sherpa-onnx/c-api | Out-Null
@@ -169,7 +175,7 @@ jobs:
 
       - name: Build Windows release
         shell: pwsh
-        run: scons platform=windows target=release arch=x86_64 sherpa_onnx=yes
+        run: scons platform=windows target=template_release arch=x86_64 sherpa_onnx=yes
 
       - name: Publish Windows library
         run: python tools/publish_libs.py
@@ -215,14 +221,18 @@ jobs:
             -o sherpa.tar.bz2
           mkdir -p thirdparty/sherpa-onnx
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
+
           HEADER=$(find thirdparty/sherpa-onnx -type f -name c-api.h | head -1)
           SHERPA=$(find thirdparty/sherpa-onnx -type f -name 'libsherpa-onnx-c-api*.dylib*' | head -1)
           ORT=$(find thirdparty/sherpa-onnx -type f -name 'libonnxruntime*.dylib*' | head -1)
+
           test -n "$HEADER"
           test -n "$SHERPA"
           test -n "$ORT"
+
           mkdir -p thirdparty/sherpa-onnx/sherpa-onnx/c-api
           cp "$HEADER" thirdparty/sherpa-onnx/sherpa-onnx/c-api/c-api.h
+
           for arch in arm64 x86_64; do
             mkdir -p "thirdparty/sherpa-onnx/build/macos/$arch"
             cp "$SHERPA" "thirdparty/sherpa-onnx/build/macos/$arch/libsherpa-onnx-c-api.dylib"
@@ -230,10 +240,10 @@ jobs:
           done
 
       - name: Build macOS arm64
-        run: scons platform=macos target=release arch=arm64 sherpa_onnx=yes
+        run: scons platform=macos target=template_release arch=arm64 sherpa_onnx=yes
 
       - name: Build macOS x86_64
-        run: scons platform=macos target=release arch=x86_64 sherpa_onnx=yes
+        run: scons platform=macos target=template_release arch=x86_64 sherpa_onnx=yes
 
       - name: Publish macOS libraries
         run: python tools/publish_libs.py
@@ -282,10 +292,13 @@ jobs:
             -o sherpa.tar.bz2
           mkdir -p thirdparty/sherpa-onnx
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
+
           HEADER=$(find thirdparty/sherpa-onnx -type f -name c-api.h | head -1)
           test -n "$HEADER"
+
           mkdir -p thirdparty/sherpa-onnx/sherpa-onnx/c-api
           cp "$HEADER" thirdparty/sherpa-onnx/sherpa-onnx/c-api/c-api.h
+
           for abi in arm64-v8a armeabi-v7a x86_64; do
             mkdir -p "thirdparty/sherpa-onnx/build/android/$abi"
             SHERPA=$(find thirdparty/sherpa-onnx -type f -path "*/$abi/*" -name 'libsherpa-onnx-c-api.so' | head -1)
@@ -299,13 +312,13 @@ jobs:
       - uses: android-actions/setup-android@v3
 
       - name: Build Android arm64-v8a
-        run: scons platform=android target=release arch=arm64-v8a sherpa_onnx=yes
+        run: scons platform=android target=template_release arch=arm64-v8a sherpa_onnx=yes
 
       - name: Build Android armeabi-v7a
-        run: scons platform=android target=release arch=armeabi-v7a sherpa_onnx=yes
+        run: scons platform=android target=template_release arch=armeabi-v7a sherpa_onnx=yes
 
       - name: Build Android x86_64
-        run: scons platform=android target=release arch=x86_64 sherpa_onnx=yes
+        run: scons platform=android target=template_release arch=x86_64 sherpa_onnx=yes
 
       - name: Publish Android libraries
         run: python tools/publish_libs.py
@@ -331,6 +344,10 @@ jobs:
           rm -rf thirdparty/godot-cpp
           git clone --depth 1 https://github.com/godotengine/godot-cpp.git thirdparty/godot-cpp
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - uses: actions/download-artifact@v4
         with:
           pattern: voiceprint-*
@@ -338,16 +355,16 @@ jobs:
 
       - name: Collect platform artifacts
         run: |
-          mkdir -p addons/voiceprint/lib/linux addons/voiceprint/lib/windows addons/voiceprint/lib/macos addons/voiceprint/lib/android
+          mkdir -p \
+            addons/voiceprint/lib/linux \
+            addons/voiceprint/lib/windows \
+            addons/voiceprint/lib/macos \
+            addons/voiceprint/lib/android
           cp -a build-artifacts/voiceprint-models/models/. models/
           cp -a build-artifacts/voiceprint-linux-x86_64/. addons/voiceprint/lib/linux/x86_64/
           cp -a build-artifacts/voiceprint-windows-x86_64/. addons/voiceprint/lib/windows/x86_64/
           cp -a build-artifacts/voiceprint-macos/. addons/voiceprint/lib/macos/
           cp -a build-artifacts/voiceprint-android/. addons/voiceprint/lib/android/
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
 
       - name: Verify model and preflight
         run: |
