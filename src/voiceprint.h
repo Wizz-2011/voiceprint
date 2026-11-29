@@ -50,7 +50,7 @@ public:
 		JOB_IDENTIFY = 3
 	};
 
-	static const char *get_plugin_version();
+	static String get_plugin_version();
 	static String get_error_message(int32_t p_code);
 	static bool is_backend_compiled();
 
