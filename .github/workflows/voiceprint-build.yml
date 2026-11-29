@@ -11,13 +11,17 @@ on:
 permissions:
   contents: read
 
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
 concurrency:
   group: voiceprint-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   prepare:
-    name: Fetch and verify model
+    name: Fetch and verify CAM++ model
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,8 +33,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - run: python tools/fetch_models.py
-      - run: python tools/verify_models.py --strict
+      - name: Fetch model and license
+        run: python tools/fetch_models.py
+
+      - name: Verify model strictly
+        run: python tools/verify_models.py --strict
 
       - uses: actions/upload-artifact@v4
         with:
@@ -43,7 +50,7 @@ jobs:
           if-no-files-found: error
 
   linux:
-    name: Linux x86_64
+    name: Linux x86_64 release
     needs: prepare
     runs-on: ubuntu-latest
     steps:
@@ -51,15 +58,17 @@ jobs:
         with:
           lfs: true
           submodules: recursive
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
       - uses: actions/download-artifact@v4
         with:
           name: voiceprint-models
           path: models
 
-      - name: Install dependencies
+      - name: Install build tools
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential scons curl bzip2
@@ -73,7 +82,7 @@ jobs:
             -o sherpa.tar.bz2
           mkdir -p thirdparty/sherpa-onnx
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
-          find thirdparty/sherpa-onnx -maxdepth 4 -type f |
+          find thirdparty/sherpa-onnx -type f |
             sort | grep -E 'c-api.h|libsherpa|libonnxruntime' || true
 
       - name: Configure sherpa-onnx
@@ -90,16 +99,14 @@ jobs:
           mkdir -p \
             thirdparty/sherpa-onnx/sherpa-onnx/c-api \
             thirdparty/sherpa-onnx/build/linux/x86_64
-
           cp "$HEADER" thirdparty/sherpa-onnx/sherpa-onnx/c-api/c-api.h
           cp "$SHERPA" thirdparty/sherpa-onnx/build/linux/x86_64/libsherpa-onnx-c-api.so
           cp "$ORT" thirdparty/sherpa-onnx/build/linux/x86_64/libonnxruntime.so
-          ldconfig -p | grep onnx >/dev/null 2>&1 || true
 
-      - name: Build Linux
-        run: python tools/build_all.py --platforms linux --targets release --archs x86_64 --sherpa
+      - name: Build Linux release
+        run: scons platform=linux target=release arch=x86_64 sherpa_onnx=yes
 
-      - name: Publish Linux
+      - name: Publish Linux library
         run: python tools/publish_libs.py
 
       - uses: actions/upload-artifact@v4
@@ -109,7 +116,7 @@ jobs:
           if-no-files-found: error
 
   windows:
-    name: Windows x86_64
+    name: Windows x86_64 release
     needs: prepare
     runs-on: windows-latest
     steps:
@@ -117,58 +124,66 @@ jobs:
         with:
           lfs: true
           submodules: recursive
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
       - uses: actions/download-artifact@v4
         with:
           name: voiceprint-models
           path: models
-      - run: python -m pip install --upgrade pip scons
+
+      - name: Install SCons
+        run: python -m pip install --upgrade pip scons
 
       - name: Download sherpa-onnx
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
+          $ErrorActionPreference = "Stop"
           Invoke-WebRequest `
-            'https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20/sherpa-onnx-v1.12.20-win-x64-shared.tar.bz2' `
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20/sherpa-onnx-v1.12.20-win-x64-shared.tar.bz2" `
             -OutFile sherpa.tar.bz2
           New-Item -ItemType Directory -Force thirdparty/sherpa-onnx | Out-Null
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
           Get-ChildItem thirdparty/sherpa-onnx -Recurse -File |
-            Where-Object Name -Match 'c-api\.h|sherpa-onnx-c-api|onnxruntime' |
+            Where-Object Name -Match "c-api\.h|sherpa-onnx-c-api|onnxruntime" |
             Select-Object -First 100 FullName
 
       - name: Configure sherpa-onnx
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
+          $ErrorActionPreference = "Stop"
+
           $header = Get-ChildItem thirdparty/sherpa-onnx -Recurse -Filter c-api.h |
             Select-Object -First 1
           $api = Get-ChildItem thirdparty/sherpa-onnx -Recurse -File |
-            Where-Object { $_.Name -match '^sherpa-onnx-c-api\.(lib|dll)$' } |
+            Where-Object { $_.Name -match "^sherpa-onnx-c-api\.(lib|dll)$" } |
             Select-Object -First 1
           $ort = Get-ChildItem thirdparty/sherpa-onnx -Recurse -File |
-            Where-Object { $_.Name -match '^onnxruntime\.(lib|dll)$' } |
+            Where-Object { $_.Name -match "^onnxruntime\.(lib|dll)$" } |
             Select-Object -First 1
 
           if (-not $header -or -not $api -or -not $ort) {
-            Get-ChildItem thirdparty/sherpa-onnx -Recurse | Select-Object FullName
-            throw 'Could not locate required Windows sherpa-onnx files'
+            Get-ChildItem thirdparty/sherpa-onnx -Recurse |
+              Select-Object -First 200 FullName
+            throw "Could not locate required Windows sherpa-onnx files"
           }
 
           New-Item -ItemType Directory -Force `
             thirdparty/sherpa-onnx/build/windows/x86_64,
             thirdparty/sherpa-onnx/sherpa-onnx/c-api | Out-Null
-
           Copy-Item $header.FullName thirdparty/sherpa-onnx/sherpa-onnx/c-api/c-api.h
-          Copy-Item $api.FullName thirdparty/sherpa-onnx/build/windows/x86_64/$($api.Name)
-          Copy-Item $ort.FullName thirdparty/sherpa-onnx/build/windows/x86_64/$($ort.Name)
+          Copy-Item $api.FullName `
+            "thirdparty/sherpa-onnx/build/windows/x86_64/$($api.Name)"
+          Copy-Item $ort.FullName `
+            "thirdparty/sherpa-onnx/build/windows/x86_64/$($ort.Name)"
 
-      - name: Build Windows
-        run: python tools/build_all.py --platforms windows --targets release --archs x86_64 --sherpa
+      - name: Build Windows release
+        shell: pwsh
+        run: scons platform=windows target=release arch=x86_64 sherpa_onnx=yes
 
-      - name: Publish Windows
+      - name: Publish Windows library
         run: python tools/publish_libs.py
 
       - uses: actions/upload-artifact@v4
@@ -178,7 +193,7 @@ jobs:
           if-no-files-found: error
 
   macos:
-    name: macOS arm64 and x86_64
+    name: macOS arm64 and x86_64 release
     needs: prepare
     runs-on: macos-latest
     steps:
@@ -186,14 +201,18 @@ jobs:
         with:
           lfs: true
           submodules: recursive
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
       - uses: actions/download-artifact@v4
         with:
           name: voiceprint-models
           path: models
-      - run: python -m pip install --upgrade pip scons
+
+      - name: Install SCons
+        run: python -m pip install --upgrade pip scons
 
       - name: Download sherpa-onnx
         run: |
@@ -203,7 +222,7 @@ jobs:
             -o sherpa.tar.bz2
           mkdir -p thirdparty/sherpa-onnx
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
-          find thirdparty/sherpa-onnx -maxdepth 5 -type f |
+          find thirdparty/sherpa-onnx -type f |
             sort | grep -E 'c-api.h|libsherpa|libonnxruntime' || true
 
       - name: Configure sherpa-onnx
@@ -222,14 +241,19 @@ jobs:
 
           for arch in arm64 x86_64; do
             mkdir -p "thirdparty/sherpa-onnx/build/macos/$arch"
-            cp "$SHERPA" "thirdparty/sherpa-onnx/build/macos/$arch/libsherpa-onnx-c-api.dylib"
-            cp "$ORT" "thirdparty/sherpa-onnx/build/macos/$arch/libonnxruntime.dylib"
+            cp "$SHERPA" \
+              "thirdparty/sherpa-onnx/build/macos/$arch/libsherpa-onnx-c-api.dylib"
+            cp "$ORT" \
+              "thirdparty/sherpa-onnx/build/macos/$arch/libonnxruntime.dylib"
           done
 
-      - name: Build macOS
-        run: python tools/build_all.py --platforms macos --targets release --archs arm64,x86_64 --sherpa
+      - name: Build macOS arm64
+        run: scons platform=macos target=release arch=arm64 sherpa_onnx=yes
 
-      - name: Publish macOS
+      - name: Build macOS x86_64
+        run: scons platform=macos target=release arch=x86_64 sherpa_onnx=yes
+
+      - name: Publish macOS libraries
         run: python tools/publish_libs.py
 
       - uses: actions/upload-artifact@v4
@@ -247,14 +271,21 @@ jobs:
         with:
           lfs: true
           submodules: recursive
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
       - uses: actions/download-artifact@v4
         with:
           name: voiceprint-models
           path: models
-      - run: sudo apt-get update && sudo apt-get install -y build-essential scons curl bzip2
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential scons curl bzip2
+          python -m pip install --upgrade pip scons
 
       - name: Download sherpa-onnx
         run: |
@@ -264,7 +295,7 @@ jobs:
             -o sherpa.tar.bz2
           mkdir -p thirdparty/sherpa-onnx
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
-          find thirdparty/sherpa-onnx -maxdepth 6 -type f |
+          find thirdparty/sherpa-onnx -type f |
             sort | grep -E 'c-api.h|libsherpa|libonnxruntime' || true
 
       - name: Configure sherpa-onnx
@@ -272,28 +303,41 @@ jobs:
           set -e
           HEADER=$(find thirdparty/sherpa-onnx -type f -name c-api.h | head -1)
           test -n "$HEADER"
+
           mkdir -p thirdparty/sherpa-onnx/sherpa-onnx/c-api
           cp "$HEADER" thirdparty/sherpa-onnx/sherpa-onnx/c-api/c-api.h
 
           for abi in arm64-v8a armeabi-v7a x86_64; do
             mkdir -p "thirdparty/sherpa-onnx/build/android/$abi"
 
-            SHERPA=$(find thirdparty/sherpa-onnx -type f -path "*/$abi/*" -name 'libsherpa-onnx-c-api.so' | head -1)
-            ORT=$(find thirdparty/sherpa-onnx -type f -path "*/$abi/*" -name 'libonnxruntime.so' | head -1)
+            SHERPA=$(find thirdparty/sherpa-onnx -type f \
+              -path "*/$abi/*" \
+              -name 'libsherpa-onnx-c-api.so' | head -1)
+            ORT=$(find thirdparty/sherpa-onnx -type f \
+              -path "*/$abi/*" \
+              -name 'libonnxruntime.so' | head -1)
 
             test -n "$SHERPA"
             test -n "$ORT"
 
-            cp "$SHERPA" "thirdparty/sherpa-onnx/build/android/$abi/libsherpa-onnx-c-api.so"
-            cp "$ORT" "thirdparty/sherpa-onnx/build/android/$abi/libonnxruntime.so"
+            cp "$SHERPA" \
+              "thirdparty/sherpa-onnx/build/android/$abi/libsherpa-onnx-c-api.so"
+            cp "$ORT" \
+              "thirdparty/sherpa-onnx/build/android/$abi/libonnxruntime.so"
           done
 
       - uses: android-actions/setup-android@v3
 
-      - name: Build Android
-        run: python tools/build_all.py --platforms android --targets release --archs arm64-v8a,armeabi-v7a,x86_64 --sherpa
+      - name: Build Android arm64-v8a
+        run: scons platform=android target=release arch=arm64-v8a sherpa_onnx=yes
 
-      - name: Publish Android
+      - name: Build Android armeabi-v7a
+        run: scons platform=android target=release arch=armeabi-v7a sherpa_onnx=yes
+
+      - name: Build Android x86_64
+        run: scons platform=android target=release arch=x86_64 sherpa_onnx=yes
+
+      - name: Publish Android libraries
         run: python tools/publish_libs.py
 
       - uses: actions/upload-artifact@v4
@@ -303,7 +347,7 @@ jobs:
           if-no-files-found: error
 
   preflight:
-    name: Aggregate and preflight
+    name: Aggregate and run strict preflight
     needs: [prepare, linux, windows, macos, android]
     runs-on: ubuntu-latest
     steps:
@@ -311,12 +355,13 @@ jobs:
         with:
           lfs: true
           submodules: recursive
+
       - uses: actions/download-artifact@v4
         with:
           pattern: voiceprint-*
           path: build-artifacts
 
-      - name: Collect artifacts
+      - name: Collect platform artifacts
         run: |
           mkdir -p \
             addons/voiceprint/lib/linux \
@@ -324,17 +369,23 @@ jobs:
             addons/voiceprint/lib/macos \
             addons/voiceprint/lib/android
           cp -a build-artifacts/voiceprint-models/models/. models/
-          cp -a build-artifacts/voiceprint-linux-x86_64/. addons/voiceprint/lib/linux/x86_64/
-          cp -a build-artifacts/voiceprint-windows-x86_64/. addons/voiceprint/lib/windows/x86_64/
-          cp -a build-artifacts/voiceprint-macos/. addons/voiceprint/lib/macos/
-          cp -a build-artifacts/voiceprint-android/. addons/voiceprint/lib/android/
+          cp -a build-artifacts/voiceprint-linux-x86_64/. \
+            addons/voiceprint/lib/linux/x86_64/
+          cp -a build-artifacts/voiceprint-windows-x86_64/. \
+            addons/voiceprint/lib/windows/x86_64/
+          cp -a build-artifacts/voiceprint-macos/. \
+            addons/voiceprint/lib/macos/
+          cp -a build-artifacts/voiceprint-android/. \
+            addons/voiceprint/lib/android/
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - run: python tools/verify_models.py --strict
-      - run: python tools/preflight.py --strict --json > preflight.json
+      - name: Verify model and preflight
+        run: |
+          python tools/verify_models.py --strict
+          python tools/preflight.py --strict --json > preflight.json
 
       - uses: actions/upload-artifact@v4
         with:
