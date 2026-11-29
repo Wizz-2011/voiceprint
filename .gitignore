@@ -10,6 +10,11 @@
 *.translation
 export_presets.cfg
 
+# ---- 第三方插件（不入库，含敏感凭据，不属于本仓库范围）----
+# addons/agent/ 是 AlphaAgent 第三方插件，其 ui/setting/setting.tscn 中硬编码了
+# Kimi / DeepSeek / 知乎 API Key，绝对不能入库。本地保留但不跟踪。
+addons/agent/
+
 # ---- 构建输出（不入库，验收后手工/脚本复制到 addons/voiceprint/lib/）----
 bin/
 addons/voiceprint/bin/
