@@ -80,28 +80,33 @@ jobs:
           python -m pip install --upgrade pip scons
 
       - name: Download and configure sherpa-onnx
+        shell: bash
         run: |
-          set -e
+          set -Eeuo pipefail
           curl -fL \
             'https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20/sherpa-onnx-v1.12.20-linux-x64-shared.tar.bz2' \
             -o sherpa.tar.bz2
           mkdir -p thirdparty/sherpa-onnx
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
 
-          HEADER=$(find thirdparty/sherpa-onnx -type f -name c-api.h | head -1)
-          SHERPA=$(find thirdparty/sherpa-onnx -type f -name 'libsherpa-onnx-c-api.so*' | head -1)
-          ORT=$(find thirdparty/sherpa-onnx -type f -name 'libonnxruntime.so*' | head -1)
+          HEADER="$(find thirdparty/sherpa-onnx -type f -name c-api.h -print -quit)"
+          SHERPA="$(find thirdparty/sherpa-onnx -type f -name 'libsherpa-onnx-c-api.so*' -print -quit)"
+          ORT="$(find thirdparty/sherpa-onnx -type f -name 'libonnxruntime.so*' -print -quit)"
 
-          test -n "$HEADER"
-          test -n "$SHERPA"
-          test -n "$ORT"
+          if [[ -z "$HEADER" || -z "$SHERPA" || -z "$ORT" ]]; then
+            echo "::error::sherpa-onnx archive is missing a required Linux file"
+            echo "HEADER=${HEADER:-<not found>}"
+            echo "SHERPA=${SHERPA:-<not found>}"
+            echo "ORT=${ORT:-<not found>}"
+            find thirdparty/sherpa-onnx -type f -print | sort
+            exit 1
+          fi
 
-          mkdir -p \
-            thirdparty/sherpa-onnx/sherpa-onnx/c-api \
-            thirdparty/sherpa-onnx/build/linux/x86_64
-          cp "$HEADER" thirdparty/sherpa-onnx/sherpa-onnx/c-api/c-api.h
-          cp "$SHERPA" thirdparty/sherpa-onnx/build/linux/x86_64/libsherpa-onnx-c-api.so
-          cp "$ORT" thirdparty/sherpa-onnx/build/linux/x86_64/libonnxruntime.so
+          DEST="thirdparty/sherpa-onnx"
+          mkdir -p "$DEST/sherpa-onnx/c-api" "$DEST/build/linux/x86_64"
+          cp "$HEADER" "$DEST/sherpa-onnx/c-api/c-api.h"
+          cp "$SHERPA" "$DEST/build/linux/x86_64/libsherpa-onnx-c-api.so"
+          cp "$ORT" "$DEST/build/linux/x86_64/libonnxruntime.so"
 
       - name: Build Linux release
         run: scons platform=linux target=template_release arch=x86_64 sherpa_onnx=yes
@@ -147,31 +152,87 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+
           Invoke-WebRequest `
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20/sherpa-onnx-v1.12.20-win-x64-shared.tar.bz2" `
             -OutFile sherpa.tar.bz2
+
           New-Item -ItemType Directory -Force thirdparty/sherpa-onnx | Out-Null
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
 
-          $header = Get-ChildItem thirdparty/sherpa-onnx -Recurse -Filter c-api.h |
-            Select-Object -First 1
-          $api = Get-ChildItem thirdparty/sherpa-onnx -Recurse -File |
-            Where-Object { $_.Name -match "^sherpa-onnx-c-api\.(lib|dll)$" } |
-            Select-Object -First 1
-          $ort = Get-ChildItem thirdparty/sherpa-onnx -Recurse -File |
-            Where-Object { $_.Name -match "^onnxruntime\.(lib|dll)$" } |
+          Write-Host "=== sherpa-onnx archive files ==="
+          Get-ChildItem thirdparty/sherpa-onnx -Recurse -File |
+            Where-Object { $_.Extension -in @(".h", ".lib", ".dll") } |
+            Select-Object -ExpandProperty FullName
+
+          $header = Get-ChildItem thirdparty/sherpa-onnx -Recurse -File |
+            Where-Object { $_.Name -ieq "c-api.h" } |
             Select-Object -First 1
 
-          if (-not $header -or -not $api -or -not $ort) {
-            throw "Could not locate required Windows sherpa-onnx files"
+          $apiLib = Get-ChildItem thirdparty/sherpa-onnx -Recurse -File |
+            Where-Object {
+              $_.Extension -ieq ".lib" -and
+              $_.BaseName -match "(?i)sherpa.*onnx.*c-api"
+            } |
+            Select-Object -First 1
+
+          $ortLib = Get-ChildItem thirdparty/sherpa-onnx -Recurse -File |
+            Where-Object {
+              $_.Extension -ieq ".lib" -and
+              $_.BaseName -match "(?i)onnxruntime"
+            } |
+            Select-Object -First 1
+
+          $apiDll = Get-ChildItem thirdparty/sherpa-onnx -Recurse -File |
+            Where-Object {
+              $_.Extension -ieq ".dll" -and
+              $_.BaseName -match "(?i)sherpa.*onnx.*c-api"
+            } |
+            Select-Object -First 1
+
+          $ortDll = Get-ChildItem thirdparty/sherpa-onnx -Recurse -File |
+            Where-Object {
+              $_.Extension -ieq ".dll" -and
+              $_.BaseName -match "(?i)onnxruntime"
+            } |
+            Select-Object -First 1
+
+          if (-not $header -or -not $apiLib -or -not $ortLib) {
+            Write-Host "=== Files under the extracted archive ==="
+            Get-ChildItem thirdparty/sherpa-onnx -Recurse -File |
+              Select-Object -ExpandProperty FullName
+
+            throw (
+              "Required Windows files not found. " +
+              "header=$([bool]$header), " +
+              "sherpa import library=$([bool]$apiLib), " +
+              "onnxruntime import library=$([bool]$ortLib)."
+            )
           }
 
-          New-Item -ItemType Directory -Force `
-            thirdparty/sherpa-onnx/build/windows/x86_64,
-            thirdparty/sherpa-onnx/sherpa-onnx/c-api | Out-Null
-          Copy-Item $header.FullName thirdparty/sherpa-onnx/sherpa-onnx/c-api/c-api.h
-          Copy-Item $api.FullName "thirdparty/sherpa-onnx/build/windows/x86_64/$($api.Name)"
-          Copy-Item $ort.FullName "thirdparty/sherpa-onnx/build/windows/x86_64/$($ort.Name)"
+          $root = "thirdparty/sherpa-onnx"
+          $libDir = Join-Path $root "build/windows/x86_64"
+          $includeDir = Join-Path $root "sherpa-onnx/c-api"
+
+          New-Item -ItemType Directory -Force $libDir, $includeDir | Out-Null
+
+          Copy-Item $header.FullName (Join-Path $includeDir "c-api.h")
+          Copy-Item $apiLib.FullName (Join-Path $libDir "sherpa-onnx-c-api.lib")
+          Copy-Item $ortLib.FullName (Join-Path $libDir "onnxruntime.lib")
+
+          $binDir = "addons/voiceprint/bin"
+          New-Item -ItemType Directory -Force $binDir | Out-Null
+
+          if ($apiDll) {
+            Copy-Item $apiDll.FullName (Join-Path $binDir "sherpa-onnx-c-api.dll")
+          }
+
+          if ($ortDll) {
+            Copy-Item $ortDll.FullName (Join-Path $binDir "onnxruntime.dll")
+          }
+
+          Write-Host "=== Configured Windows import libraries ==="
+          Get-ChildItem $libDir -File | Select-Object -ExpandProperty FullName
 
       - name: Build Windows release
         shell: pwsh
@@ -183,7 +244,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: voiceprint-windows-x86_64
-          path: addons/voiceprint/lib/windows/x86_64/
+          path: |
+            addons/voiceprint/lib/windows/x86_64/
+            addons/voiceprint/bin/sherpa-onnx-c-api.dll
+            addons/voiceprint/bin/onnxruntime.dll
           if-no-files-found: error
 
   macos:
@@ -213,30 +277,37 @@ jobs:
       - name: Install SCons
         run: python -m pip install --upgrade pip scons
 
-      - name: Download sherpa-onnx
+      - name: Download and configure sherpa-onnx
+        shell: bash
         run: |
-          set -e
+          set -Eeuo pipefail
           curl -fL \
             'https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20/sherpa-onnx-v1.12.20-osx-universal2-shared.tar.bz2' \
             -o sherpa.tar.bz2
           mkdir -p thirdparty/sherpa-onnx
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
 
-          HEADER=$(find thirdparty/sherpa-onnx -type f -name c-api.h | head -1)
-          SHERPA=$(find thirdparty/sherpa-onnx -type f -name 'libsherpa-onnx-c-api*.dylib*' | head -1)
-          ORT=$(find thirdparty/sherpa-onnx -type f -name 'libonnxruntime*.dylib*' | head -1)
+          HEADER="$(find thirdparty/sherpa-onnx -type f -name c-api.h -print -quit)"
+          SHERPA="$(find thirdparty/sherpa-onnx -type f -name 'libsherpa-onnx-c-api*.dylib*' -print -quit)"
+          ORT="$(find thirdparty/sherpa-onnx -type f -name 'libonnxruntime*.dylib*' -print -quit)"
 
-          test -n "$HEADER"
-          test -n "$SHERPA"
-          test -n "$ORT"
+          if [[ -z "$HEADER" || -z "$SHERPA" || -z "$ORT" ]]; then
+            echo "::error::sherpa-onnx archive is missing a required macOS file"
+            echo "HEADER=${HEADER:-<not found>}"
+            echo "SHERPA=${SHERPA:-<not found>}"
+            echo "ORT=${ORT:-<not found>}"
+            find thirdparty/sherpa-onnx -type f -print | sort
+            exit 1
+          fi
 
-          mkdir -p thirdparty/sherpa-onnx/sherpa-onnx/c-api
-          cp "$HEADER" thirdparty/sherpa-onnx/sherpa-onnx/c-api/c-api.h
+          DEST="thirdparty/sherpa-onnx"
+          mkdir -p "$DEST/sherpa-onnx/c-api"
+          cp "$HEADER" "$DEST/sherpa-onnx/c-api/c-api.h"
 
           for arch in arm64 x86_64; do
-            mkdir -p "thirdparty/sherpa-onnx/build/macos/$arch"
-            cp "$SHERPA" "thirdparty/sherpa-onnx/build/macos/$arch/libsherpa-onnx-c-api.dylib"
-            cp "$ORT" "thirdparty/sherpa-onnx/build/macos/$arch/libonnxruntime.dylib"
+            mkdir -p "$DEST/build/macos/$arch"
+            cp "$SHERPA" "$DEST/build/macos/$arch/libsherpa-onnx-c-api.dylib"
+            cp "$ORT" "$DEST/build/macos/$arch/libonnxruntime.dylib"
           done
 
       - name: Build macOS arm64
@@ -284,32 +355,64 @@ jobs:
           sudo apt-get install -y build-essential scons curl bzip2
           python -m pip install --upgrade pip scons
 
+      - uses: android-actions/setup-android@v3
+
       - name: Download and configure sherpa-onnx
+        shell: bash
         run: |
-          set -e
+          set -Eeuo pipefail
+          trap 'rc=$?; echo "::error::Command failed with exit code $rc at line $LINENO: $BASH_COMMAND"; exit "$rc"' ERR
+
           curl -fL \
             'https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20/sherpa-onnx-v1.12.20-android.tar.bz2' \
             -o sherpa.tar.bz2
+
           mkdir -p thirdparty/sherpa-onnx
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
 
-          HEADER=$(find thirdparty/sherpa-onnx -type f -name c-api.h | head -1)
-          test -n "$HEADER"
+          echo "=== Archive headers and shared libraries ==="
+          find thirdparty/sherpa-onnx -type f \
+            \( -iname 'c-api.h' -o -iname '*.so' \) -print | sort
 
-          mkdir -p thirdparty/sherpa-onnx/sherpa-onnx/c-api
-          cp "$HEADER" thirdparty/sherpa-onnx/sherpa-onnx/c-api/c-api.h
+          HEADER="$(find thirdparty/sherpa-onnx -type f -iname 'c-api.h' -print -quit)"
+          if [[ -z "$HEADER" ]]; then
+            echo "::error::c-api.h was not found in the Android archive"
+            find thirdparty/sherpa-onnx -type f -print | sort
+            exit 1
+          fi
+
+          DEST="thirdparty/sherpa-onnx"
+          mkdir -p "$DEST/sherpa-onnx/c-api"
+          cp "$HEADER" "$DEST/sherpa-onnx/c-api/c-api.h"
 
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            mkdir -p "thirdparty/sherpa-onnx/build/android/$abi"
-            SHERPA=$(find thirdparty/sherpa-onnx -type f -path "*/$abi/*" -name 'libsherpa-onnx-c-api.so' | head -1)
-            ORT=$(find thirdparty/sherpa-onnx -type f -path "*/$abi/*" -name 'libonnxruntime.so' | head -1)
-            test -n "$SHERPA"
-            test -n "$ORT"
-            cp "$SHERPA" "thirdparty/sherpa-onnx/build/android/$abi/libsherpa-onnx-c-api.so"
-            cp "$ORT" "thirdparty/sherpa-onnx/build/android/$abi/libonnxruntime.so"
-          done
+            echo "=== Checking Android ABI: $abi ==="
 
-      - uses: android-actions/setup-android@v3
+            SHERPA="$(find thirdparty/sherpa-onnx -type f \
+              -path "*/$abi/*" \
+              -iname '*sherpa*onnx*c-api*.so' \
+              -print -quit)"
+
+            ORT="$(find thirdparty/sherpa-onnx -type f \
+              -path "*/$abi/*" \
+              -iname '*onnxruntime*.so' \
+              -print -quit)"
+
+            if [[ -z "$SHERPA" || -z "$ORT" ]]; then
+              echo "::error::Required library missing for Android ABI $abi"
+              echo "Sherpa C API: ${SHERPA:-<not found>}"
+              echo "ONNX Runtime: ${ORT:-<not found>}"
+              echo "Actual .so files under this ABI:"
+              find thirdparty/sherpa-onnx -type f \
+                -path "*/$abi/*" -name '*.so' -print | sort || true
+              exit 1
+            fi
+
+            ABI_DEST="$DEST/build/android/$abi"
+            mkdir -p "$ABI_DEST"
+            cp "$SHERPA" "$ABI_DEST/libsherpa-onnx-c-api.so"
+            cp "$ORT" "$ABI_DEST/libonnxruntime.so"
+          done
 
       - name: Build Android arm64-v8a
         run: scons platform=android target=template_release arch=arm64-v8a sherpa_onnx=yes
@@ -348,25 +451,57 @@ jobs:
         with:
           python-version: "3.12"
 
-      - uses: actions/download-artifact@v4
+      - name: Download model artifact
+        uses: actions/download-artifact@v4
         with:
-          pattern: voiceprint-*
-          path: build-artifacts
+          name: voiceprint-models
+          path: models
+
+      - name: Download Linux artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: voiceprint-linux-x86_64
+          path: build-artifacts/voiceprint-linux-x86_64
+
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: voiceprint-windows-x86_64
+          path: build-artifacts/voiceprint-windows-x86_64
+
+      - name: Download macOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: voiceprint-macos
+          path: build-artifacts/voiceprint-macos
+
+      - name: Download Android artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: voiceprint-android
+          path: build-artifacts/voiceprint-android
 
       - name: Collect platform artifacts
+        shell: bash
         run: |
+          set -Eeuo pipefail
+
           mkdir -p \
-            addons/voiceprint/lib/linux \
-            addons/voiceprint/lib/windows \
+            addons/voiceprint/lib/linux/x86_64 \
+            addons/voiceprint/lib/windows/x86_64 \
             addons/voiceprint/lib/macos \
             addons/voiceprint/lib/android
-          cp -a build-artifacts/voiceprint-models/models/. models/
-          cp -a build-artifacts/voiceprint-linux-x86_64/. addons/voiceprint/lib/linux/x86_64/
-          cp -a build-artifacts/voiceprint-windows-x86_64/. addons/voiceprint/lib/windows/x86_64/
-          cp -a build-artifacts/voiceprint-macos/. addons/voiceprint/lib/macos/
-          cp -a build-artifacts/voiceprint-android/. addons/voiceprint/lib/android/
 
-      - name: Verify model and preflight
+          cp -a build-artifacts/voiceprint-linux-x86_64/. \
+            addons/voiceprint/lib/linux/x86_64/
+          cp -a build-artifacts/voiceprint-windows-x86_64/. \
+            addons/voiceprint/lib/windows/x86_64/
+          cp -a build-artifacts/voiceprint-macos/. \
+            addons/voiceprint/lib/macos/
+          cp -a build-artifacts/voiceprint-android/. \
+            addons/voiceprint/lib/android/
+
+      - name: Verify model and run preflight
         run: |
           python tools/verify_models.py --strict
           python tools/preflight.py --strict --json > preflight.json
