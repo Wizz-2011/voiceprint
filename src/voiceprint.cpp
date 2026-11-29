@@ -41,8 +41,8 @@ constexpr int MIN_EMBEDDING_SAMPLES = 4000;
 // ---------------------------------------------------------------------------
 // 静态信息
 // ---------------------------------------------------------------------------
-const char *Voiceprint::get_plugin_version() {
-	return VOICEPRINT_PLUGIN_VERSION;
+String Voiceprint::get_plugin_version() {
+	return String(VOICEPRINT_PLUGIN_VERSION);
 }
 
 String Voiceprint::get_error_message(int32_t p_code) {
@@ -560,7 +560,7 @@ int32_t Voiceprint::_collect_samples_from_audio(const Ref<AudioStream> &p_audio,
 	const PackedByteArray data = wav->get_data();
 	const int format = wav->get_format();
 	const int source_rate = wav->get_mix_rate();
-	const int channels = wav->get_stereo() ? 2 : 1;
+	const int channels = 1;
 	if (data.is_empty()) {
 		r_error = "AudioStreamWAV 没有 PCM 数据";
 		return voiceprint::ERR_WAV_LOAD_FAILED;
