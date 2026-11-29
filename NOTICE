@@ -1,0 +1,58 @@
+Voiceprint 第三方组件声明（NOTICE）
+============================================================
+
+本插件（Voiceprint Godot GDExtension）自身代码采用 MIT 许可证（见 LICENSE）。
+分发本插件（含预编译库与模型权重）时，必须同时保留本文件、LICENSE，
+以及下列各组件的许可证与版权声明。
+
+------------------------------------------------------------
+1. sherpa-onnx
+------------------------------------------------------------
+用途：声纹 embedding 推理运行时（C API，静态链接进 GDExtension 库）
+许可证：Apache License 2.0
+来源：https://github.com/k2-fsa/sherpa-onnx
+版权：Copyright k2-fsa / sherpa-onnx contributors
+修改说明：未修改上游源码，仅通过 c-api.h 调用。
+
+------------------------------------------------------------
+2. ONNX Runtime
+------------------------------------------------------------
+用途：sherpa-onnx 内部的 ONNX 推理后端
+许可证：MIT
+来源：https://github.com/microsoft/onnxruntime
+版权：Copyright (c) Microsoft Corporation
+
+------------------------------------------------------------
+3. godot-cpp
+------------------------------------------------------------
+用途：Godot 4 GDExtension 的 C++ 绑定（仅构建期作为子模块使用，不随产物分发源码）
+许可证：MIT
+来源：https://github.com/godotengine/godot-cpp
+版权：Copyright (c) Godot Engine contributors / Juan Linietsky, Ariel Manzur
+
+------------------------------------------------------------
+4. 3D-Speaker CAM++ 声纹模型权重
+------------------------------------------------------------
+文件：models/3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx
+许可证：Apache License 2.0（允许商用与再分发）
+来源：https://github.com/modelscope/3D-Speaker
+模型卡片：https://modelscope.cn/models/iic/speech_campplus_sv_zh-cn_16k-common
+ONNX 镜像：https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models
+          （该 release tag 拼写少一个 i，为上游原文）
+版权：Alibaba DAMO Academy / 3D-Speaker contributors
+修改说明：原样镜像，未量化、未再训练；SHA256 见 models/MANIFEST.json
+许可证原文：models/LICENSE-CAMPPHUS
+详细声明：models/NOTICE
+
+------------------------------------------------------------
+5. 可选模型（models/optional/，默认不含任何文件）
+------------------------------------------------------------
+WeSpeaker ResNet34-LM 等权重遵循其训练数据集许可证（VoxCeleb 版为 CC-BY-4.0，需署名），
+本仓库默认不分发，使用者自行下载时须遵守对应条款。
+
+------------------------------------------------------------
+6. 生物识别数据提示
+------------------------------------------------------------
+声纹属于生物识别信息。本插件默认只在本地存储 embedding（user://voiceprint_store.vpdb），
+不联网、不上传；提供 remove_speaker() 与 clear_all() 删除接口。
+集成到产品时请向最终用户提供知情同意提示，并遵守当地关于生物识别数据的规定。

@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "generated_by": "tools/fetch_models.py",
+  "plugin_version": "0.4.0",
+  "notes": [
+    "sha256 与 size_bytes 由 tools/fetch_models.py 下载后自动回填；未运行该脚本前为 null。",
+    "模型权重必须允许再分发（含商用）才能入库；不允许再分发的模型只能提供下载脚本。",
+    "本文件与 models/LICENSE-CAMPPHUS、models/NOTICE 一起构成权重分发的合规材料。"
+  ],
+  "models": [
+    {
+      "name": "3D-Speaker CAM++ 中文/英文 16k",
+      "file": "3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx",
+      "embedding_dim": 192,
+      "sample_rate": 16000,
+      "license": "Apache-2.0",
+      "license_file": "LICENSE-CAMPPHUS",
+      "redistributable": true,
+      "modified": false,
+      "version": "sherpa-onnx release tag: speaker-recongition-models",
+      "upstream_repo": "https://github.com/modelscope/3D-Speaker",
+      "model_card": "https://modelscope.cn/models/iic/speech_campplus_sv_zh-cn_16k-common",
+      "release_page": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models",
+      "download_url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx",
+      "sha256": null,
+      "size_bytes": null
+    }
+  ]
+}

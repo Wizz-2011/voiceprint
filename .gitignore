@@ -1,0 +1,52 @@
+# ============================================================================
+# Voiceprint 插件 .gitignore
+# ----------------------------------------------------------------------------
+# 注意：addons/voiceprint/lib/ 下“需要随仓库分发”的预编译库 **不** 忽略，
+#       它们是插件开箱可用的前提；只有构建中间产物与本机调试产物被忽略。
+# ============================================================================
+
+# ---- Godot 编辑器/缓存 ----
+.godot/
+*.translation
+export_presets.cfg
+
+# ---- 构建输出（不入库，验收后手工/脚本复制到 addons/voiceprint/lib/）----
+bin/
+addons/voiceprint/bin/
+build/
+*.o
+*.obj
+*.lo
+*.pdb
+*.ilk
+*.exp
+*.lib.exp
+*.dSYM/
+*.so.tmp
+
+# ---- SCons ----
+.sconsign.dblite
+.sconf_temp/
+.scons_env/
+config.log
+
+# ---- CMake（若后续选用）----
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ---- 系统/编辑器垃圾 ----
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/

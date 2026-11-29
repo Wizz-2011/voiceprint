@@ -1,0 +1,98 @@
+[gd_scene load_steps=2 format=3 uid="uid://c4embedcheck001"]
+
+[ext_resource type="Script" path="res://examples/embedding_check/embedding_check.gd" id="1_emb"]
+
+[node name="Node2D" type="Node2D"]
+script = ExtResource("1_emb")
+
+[node name="voiceprint" type="Voiceprint" parent="."]
+
+[node name="UI" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ModelPathLabel" type="Label" parent="UI"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 20.0
+offset_right = 124.0
+offset_bottom = 44.0
+text = "模型路径"
+
+[node name="ModelPathEdit" type="LineEdit" parent="UI"]
+layout_mode = 0
+offset_left = 130.0
+offset_top = 16.0
+offset_right = 780.0
+offset_bottom = 52.0
+text = "res://models/3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx"
+
+[node name="LoadModelButton" type="Button" parent="UI"]
+layout_mode = 0
+offset_left = 792.0
+offset_top = 16.0
+offset_right = 932.0
+offset_bottom = 52.0
+text = "加载模型"
+
+[node name="WavPathLabel" type="Label" parent="UI"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 68.0
+offset_right = 124.0
+offset_bottom = 92.0
+text = "WAV 路径"
+
+[node name="WavPathEdit" type="LineEdit" parent="UI"]
+layout_mode = 0
+offset_left = 130.0
+offset_top = 64.0
+offset_right = 780.0
+offset_bottom = 100.0
+placeholder_text = "选择或粘贴一个 WAV 文件路径（支持 44.1k/16k，任意声道）"
+
+[node name="PickWavButton" type="Button" parent="UI"]
+layout_mode = 0
+offset_left = 792.0
+offset_top = 64.0
+offset_right = 932.0
+offset_bottom = 100.0
+text = "选择 WAV"
+
+[node name="ComputeButton" type="Button" parent="UI"]
+layout_mode = 0
+offset_left = 944.0
+offset_top = 64.0
+offset_right = 1104.0
+offset_bottom = 100.0
+text = "计算 embedding"
+
+[node name="StatusLabel" type="Label" parent="UI"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 112.0
+offset_right = 1128.0
+offset_bottom = 208.0
+text = "状态：未初始化"
+autowrap_mode = 3
+
+[node name="LogLabel" type="Label" parent="UI"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 216.0
+offset_right = 1128.0
+offset_bottom = 620.0
+text = ""
+autowrap_mode = 3
+
+[node name="FileDialog" type="FileDialog" parent="UI"]
+title = "选择 WAV 文件"
+size = Vector2i(900, 600)
+ok_button_text = "打开"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.wav ; WAV 音频")
