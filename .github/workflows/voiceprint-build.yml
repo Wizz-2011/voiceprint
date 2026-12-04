@@ -83,9 +83,11 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+
           curl -fL \
             'https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20/sherpa-onnx-v1.12.20-linux-x64-shared.tar.bz2' \
             -o sherpa.tar.bz2
+
           mkdir -p thirdparty/sherpa-onnx
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
 
@@ -161,54 +163,93 @@ jobs:
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
 
           $root = "thirdparty/sherpa-onnx"
-          $header = Get-ChildItem $root -Recurse -Filter c-api.h |
-            Select-Object -First 1
-          $libDir = Join-Path $root "build/windows/x86_64"
-          $includeDir = Join-Path $root "sherpa-onnx/c-api"
 
-          New-Item -ItemType Directory -Force $libDir, $includeDir | Out-Null
-          if (-not $header) {
-            throw "Could not find c-api.h in the Windows archive"
-          }
-          Copy-Item $header.FullName (Join-Path $includeDir "c-api.h")
+          Write-Host "=== Windows archive libraries ==="
+          Get-ChildItem $root -Recurse -File |
+            Where-Object { $_.Extension -in @(".h", ".lib", ".dll") } |
+            Select-Object -ExpandProperty FullName
 
-          Write-Host "=== All Windows libraries ==="
-          $allLibraries = Get-ChildItem $root -Recurse -File |
-            Where-Object { $_.Extension -in @(".lib", ".dll") }
-
-          $allLibraries |
-            Select-Object FullName, Name |
-            Format-Table -AutoSize
-
-          $libs = $allLibraries |
-            Where-Object { $_.Extension -ieq ".lib" }
-
-          $apiLib = $libs |
-            Where-Object { $_.Name -match "(?i)sherpa.*onnx.*c-api|c-api" } |
+          $header = Get-ChildItem $root -Recurse -File |
+            Where-Object { $_.Name -ieq "c-api.h" } |
             Select-Object -First 1
 
-          $apiDll = $allLibraries |
+          $apiLib = Get-ChildItem $root -Recurse -File |
             Where-Object {
-              $_.Extension -ieq ".dll" -and
-              $_.Name -match "(?i)sherpa.*onnx.*c-api|c-api"
+              $_.Extension -ieq ".lib" -and
+              $_.BaseName -match "(?i)sherpa.*onnx.*c-api|c-api"
             } |
             Select-Object -First 1
 
-          if (-not $apiLib) {
-            throw "Could not find the sherpa-onnx C API import library"
+          $apiDll = Get-ChildItem $root -Recurse -File |
+            Where-Object {
+              $_.Extension -ieq ".dll" -and
+              $_.BaseName -match "(?i)sherpa.*onnx.*c-api|c-api"
+            } |
+            Select-Object -First 1
+
+          $ortDll = Get-ChildItem $root -Recurse -File |
+            Where-Object {
+              $_.Extension -ieq ".dll" -and
+              $_.BaseName -match "(?i)onnxruntime"
+            } |
+            Select-Object -First 1
+
+          if (-not $header) {
+            throw "Could not find c-api.h in the Windows archive"
           }
 
+          if (-not $apiLib) {
+            throw "Could not find the sherpa-onnx C API .lib import library"
+          }
+
+          if (-not $apiDll) {
+            throw "Could not find the sherpa-onnx C API .dll runtime"
+          }
+
+          if (-not $ortDll) {
+            throw "Could not find onnxruntime.dll in the Windows archive"
+          }
+
+          $libDir = Join-Path $root "build/windows/x86_64"
+          $includeDir = Join-Path $root "sherpa-onnx/c-api"
+          $releaseDir = "addons/voiceprint/lib/windows/x86_64"
+
+          New-Item -ItemType Directory -Force `
+            $libDir, $includeDir, $releaseDir | Out-Null
+
+          Copy-Item $header.FullName (Join-Path $includeDir "c-api.h")
           Copy-Item $apiLib.FullName (Join-Path $libDir "sherpa-onnx-c-api.lib")
 
-          $binDir = "addons/voiceprint/bin"
-          New-Item -ItemType Directory -Force $binDir | Out-Null
-          if ($apiDll) {
-            Copy-Item $apiDll.FullName (Join-Path $binDir "sherpa-onnx-c-api.dll")
-          }
+          # Keep both runtime DLLs with the extension library.
+          Copy-Item $apiDll.FullName (Join-Path $releaseDir "sherpa-onnx-c-api.dll")
+          Copy-Item $ortDll.FullName (Join-Path $releaseDir "onnxruntime.dll")
 
-          Write-Host "=== Configured Windows libraries ==="
-          Get-ChildItem $libDir -File |
-            Select-Object -ExpandProperty FullName
+          Write-Host "=== Configured Windows import library ==="
+          Get-ChildItem $libDir -File | Select-Object -ExpandProperty FullName
+
+      - name: Use Windows sherpa import library without separate ONNX import library
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          @'
+          from pathlib import Path
+
+          path = Path("SConstruct")
+          text = path.read_text(encoding="utf-8")
+
+          old = 'env.Append(LIBS=["sherpa-onnx-c-api", "onnxruntime"])'
+          new = 'env.Append(LIBS=["sherpa-onnx-c-api"] if platform_key == "windows" else ["sherpa-onnx-c-api", "onnxruntime"])'
+
+          if old not in text:
+              raise SystemExit(
+                  "Expected sherpa-onnx LIBS line was not found in SConstruct; "
+                  "review the project build configuration before continuing."
+              )
+
+          path.write_text(text.replace(old, new, 1), encoding="utf-8")
+          print("Patched SConstruct for Windows linking.")
+          '@ | python -
 
       - name: Build Windows release
         shell: pwsh
@@ -217,12 +258,23 @@ jobs:
       - name: Publish Windows library
         run: python tools/publish_libs.py
 
+      - name: Ensure Windows runtime DLLs are in release directory
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $releaseDir = "addons/voiceprint/lib/windows/x86_64"
+          if (-not (Test-Path (Join-Path $releaseDir "sherpa-onnx-c-api.dll"))) {
+            throw "sherpa-onnx-c-api.dll is missing from the release directory"
+          }
+          if (-not (Test-Path (Join-Path $releaseDir "onnxruntime.dll"))) {
+            throw "onnxruntime.dll is missing from the release directory"
+          }
+          Get-ChildItem $releaseDir -File | Select-Object -ExpandProperty Name
+
       - uses: actions/upload-artifact@v4
         with:
           name: voiceprint-windows-x86_64
-          path: |
-            addons/voiceprint/lib/windows/x86_64/
-            addons/voiceprint/bin/sherpa-onnx-c-api.dll
+          path: addons/voiceprint/lib/windows/x86_64/
           if-no-files-found: error
 
   macos:
@@ -256,9 +308,11 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+
           curl -fL \
             'https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20/sherpa-onnx-v1.12.20-osx-universal2-shared.tar.bz2' \
             -o sherpa.tar.bz2
+
           mkdir -p thirdparty/sherpa-onnx
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
 
@@ -338,19 +392,23 @@ jobs:
 
           curl -fL \
             'https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20/sherpa-onnx-v1.12.20-android.tar.bz2' \
-            -o sherpa.tar.bz2
+            -o sherpa-android.tar.bz2
 
           mkdir -p thirdparty/sherpa-onnx
-          tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
+          tar -xjf sherpa-android.tar.bz2 -C thirdparty/sherpa-onnx
 
-          echo "=== Archive headers and shared libraries ==="
-          find thirdparty/sherpa-onnx -type f \
-            \( -iname 'c-api.h' -o -iname '*.so' \) -print | sort
+          # The Android shared archive contains jniLibs but not c-api.h.
+          curl -fL \
+            'https://github.com/k2-fsa/sherpa-onnx/archive/refs/tags/v1.12.20.tar.gz' \
+            -o sherpa-source.tar.gz
 
-          HEADER="$(find thirdparty/sherpa-onnx -type f -iname 'c-api.h' -print -quit)"
-          if [[ -z "$HEADER" ]]; then
-            echo "::error::c-api.h was not found in the Android archive"
-            find thirdparty/sherpa-onnx -type f -print | sort
+          mkdir -p sherpa-source
+          tar -xzf sherpa-source.tar.gz -C sherpa-source --strip-components=1
+
+          HEADER="sherpa-source/sherpa-onnx/c-api/c-api.h"
+          if [[ ! -f "$HEADER" ]]; then
+            echo "::error::Expected c-api.h was not found in sherpa-onnx source archive"
+            find sherpa-source -type f -name c-api.h -print
             exit 1
           fi
 
@@ -361,23 +419,14 @@ jobs:
           for abi in arm64-v8a armeabi-v7a x86_64; do
             echo "=== Checking Android ABI: $abi ==="
 
-            SHERPA="$(find thirdparty/sherpa-onnx -type f \
-              -path "*/$abi/*" \
-              -iname '*sherpa*onnx*c-api*.so' \
-              -print -quit)"
+            SHERPA="$DEST/jniLibs/$abi/libsherpa-onnx-c-api.so"
+            ORT="$DEST/jniLibs/$abi/libonnxruntime.so"
 
-            ORT="$(find thirdparty/sherpa-onnx -type f \
-              -path "*/$abi/*" \
-              -iname '*onnxruntime*.so' \
-              -print -quit)"
-
-            if [[ -z "$SHERPA" || -z "$ORT" ]]; then
-              echo "::error::Required library missing for Android ABI $abi"
-              echo "Sherpa C API: ${SHERPA:-<not found>}"
-              echo "ONNX Runtime: ${ORT:-<not found>}"
-              echo "Actual .so files under this ABI:"
-              find thirdparty/sherpa-onnx -type f \
-                -path "*/$abi/*" -name '*.so' -print | sort || true
+            if [[ ! -f "$SHERPA" || ! -f "$ORT" ]]; then
+              echo "::error::Required Android library missing for ABI $abi"
+              echo "Sherpa C API: $SHERPA"
+              echo "ONNX Runtime: $ORT"
+              find "$DEST/jniLibs" -type f -name '*.so' -print | sort || true
               exit 1
             fi
 
@@ -390,33 +439,46 @@ jobs:
       - name: Configure Android SDK and NDK
         shell: bash
         run: |
-          SDK_ROOT="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk" >> "$GITHUB_ENV"
-          test -d "$SDK_ROOT"
+          set -Eeuo pipefail
 
-          find "$SDK_ROOT" -maxdepth 3 -type d |
-            grep -E '/ndk/[^/]+$|/ndk-bundle$' |
-            sort |
-            tail -20
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          if [[ ! -d "$SDK_ROOT" ]]; then
+            echo "::error::Android SDK directory not found: $SDK_ROOT"
+            exit 1
+          fi
+
+          NDK_ROOT=""
+          if [[ -d "$SDK_ROOT/ndk" ]]; then
+            NDK_ROOT="$(find "$SDK_ROOT/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          fi
+
+          if [[ -z "$NDK_ROOT" && -d "$SDK_ROOT/ndk-bundle" ]]; then
+            NDK_ROOT="$SDK_ROOT/ndk-bundle"
+          fi
+
+          if [[ -z "$NDK_ROOT" ]]; then
+            echo "::error::Android NDK was not found under $SDK_ROOT"
+            find "$SDK_ROOT" -maxdepth 4 -type d -print | sort | tail -100
+            exit 1
+          fi
+
+          {
+            echo "ANDROID_SDK_ROOT=$SDK_ROOT"
+            echo "ANDROID_HOME=$SDK_ROOT"
+            echo "ANDROID_NDK_ROOT=$NDK_ROOT"
+            echo "ANDROID_NDK_HOME=$NDK_ROOT"
+          } >> "$GITHUB_ENV"
+
+          echo "Using Android SDK: $SDK_ROOT"
+          echo "Using Android NDK: $NDK_ROOT"
 
       - name: Build Android arm64-v8a
-        env:
-          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-          ANDROID_HOME: /usr/local/lib/android/sdk
         run: scons platform=android target=template_release arch=arm64-v8a sherpa_onnx=yes
 
       - name: Build Android armeabi-v7a
-        env:
-          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-          ANDROID_HOME: /usr/local/lib/android/sdk
         run: scons platform=android target=template_release arch=armeabi-v7a sherpa_onnx=yes
 
       - name: Build Android x86_64
-        env:
-          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-          ANDROID_HOME: /usr/local/lib/android/sdk
         run: scons platform=android target=template_release arch=x86_64 sherpa_onnx=yes
 
       - name: Publish Android libraries
@@ -437,11 +499,6 @@ jobs:
         with:
           lfs: true
           submodules: recursive
-
-      - name: Install godot-cpp
-        run: |
-          rm -rf thirdparty/godot-cpp
-          git clone --depth 1 https://github.com/godotengine/godot-cpp.git thirdparty/godot-cpp
 
       - uses: actions/setup-python@v5
         with:
