@@ -77,20 +77,16 @@ jobs:
           curl -fL 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20/sherpa-onnx-v1.12.20-linux-x64-shared.tar.bz2' -o sherpa.tar.bz2
           mkdir -p thirdparty/sherpa-onnx
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
-
           HEADER="$(find thirdparty/sherpa-onnx -type f -name c-api.h -print -quit)"
           SHERPA="$(find thirdparty/sherpa-onnx -type f -name 'libsherpa-onnx-c-api.so*' -print -quit)"
           ORT="$(find thirdparty/sherpa-onnx -type f -name 'libonnxruntime.so*' -print -quit)"
-
           test -n "$HEADER"
           test -n "$SHERPA"
           test -n "$ORT"
-
-          DEST="thirdparty/sherpa-onnx"
-          mkdir -p "$DEST/sherpa-onnx/c-api" "$DEST/build/linux/x86_64"
-          cp "$HEADER" "$DEST/sherpa-onnx/c-api/c-api.h"
-          cp "$SHERPA" "$DEST/build/linux/x86_64/libsherpa-onnx-c-api.so"
-          cp "$ORT" "$DEST/build/linux/x86_64/libonnxruntime.so"
+          mkdir -p thirdparty/sherpa-onnx/sherpa-onnx/c-api thirdparty/sherpa-onnx/build/linux/x86_64
+          cp "$HEADER" thirdparty/sherpa-onnx/sherpa-onnx/c-api/c-api.h
+          cp "$SHERPA" thirdparty/sherpa-onnx/build/linux/x86_64/libsherpa-onnx-c-api.so
+          cp "$ORT" thirdparty/sherpa-onnx/build/linux/x86_64/libonnxruntime.so
       - name: Build Linux release
         run: scons platform=linux target=template_release arch=x86_64 sherpa_onnx=yes
       - name: Publish Linux library
@@ -168,12 +164,16 @@ jobs:
       - name: Build Windows release
         shell: pwsh
         run: scons platform=windows target=template_release arch=x86_64 sherpa_onnx=yes
-      - name: Publish Windows library
+      - name: Check Windows build output
         shell: pwsh
         run: |
           $dll = "addons/voiceprint/bin/voiceprint.windows.release.x86_64.dll"
-          if (-not (Test-Path $dll)) { throw "Missing $dll" }
-          python tools/publish_libs.py
+          if (-not (Test-Path $dll)) {
+            throw "Missing $dll"
+          }
+          Get-Item $dll | Format-List FullName,Length
+      - name: Publish Windows library
+        run: python tools/publish_libs.py
       - uses: actions/upload-artifact@v4
         with:
           name: voiceprint-windows-x86_64
@@ -209,23 +209,18 @@ jobs:
           curl -fL 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20/sherpa-onnx-v1.12.20-osx-universal2-shared.tar.bz2' -o sherpa.tar.bz2
           mkdir -p thirdparty/sherpa-onnx
           tar -xjf sherpa.tar.bz2 -C thirdparty/sherpa-onnx
-
           HEADER="$(find thirdparty/sherpa-onnx -type f -name c-api.h -print -quit)"
           SHERPA="$(find thirdparty/sherpa-onnx -type f -name 'libsherpa-onnx-c-api*.dylib*' -print -quit)"
           ORT="$(find thirdparty/sherpa-onnx -type f -name 'libonnxruntime*.dylib*' -print -quit)"
-
           test -n "$HEADER"
           test -n "$SHERPA"
           test -n "$ORT"
-
-          DEST="thirdparty/sherpa-onnx"
-          mkdir -p "$DEST/sherpa-onnx/c-api"
-          cp "$HEADER" "$DEST/sherpa-onnx/c-api/c-api.h"
-
+          mkdir -p thirdparty/sherpa-onnx/sherpa-onnx/c-api
+          cp "$HEADER" thirdparty/sherpa-onnx/sherpa-onnx/c-api/c-api.h
           for arch in arm64 x86_64; do
-            mkdir -p "$DEST/build/macos/$arch"
-            cp "$SHERPA" "$DEST/build/macos/$arch/libsherpa-onnx-c-api.dylib"
-            cp "$ORT" "$DEST/build/macos/$arch/libonnxruntime.dylib"
+            mkdir -p "thirdparty/sherpa-onnx/build/macos/$arch"
+            cp "$SHERPA" "thirdparty/sherpa-onnx/build/macos/$arch/libsherpa-onnx-c-api.dylib"
+            cp "$ORT" "thirdparty/sherpa-onnx/build/macos/$arch/libonnxruntime.dylib"
           done
       - name: Build macOS arm64
         run: scons platform=macos target=template_release arch=arm64 sherpa_onnx=yes
@@ -268,57 +263,69 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-
           curl -fL 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20/sherpa-onnx-v1.12.20-android.tar.bz2' -o sherpa-android.tar.bz2
           mkdir -p thirdparty/sherpa-onnx
           tar -xjf sherpa-android.tar.bz2 -C thirdparty/sherpa-onnx
-
           curl -fL 'https://github.com/k2-fsa/sherpa-onnx/archive/refs/tags/v1.12.20.tar.gz' -o sherpa-source.tar.gz
           mkdir -p sherpa-source
           tar -xzf sherpa-source.tar.gz -C sherpa-source --strip-components=1
-
           HEADER="sherpa-source/sherpa-onnx/c-api/c-api.h"
           test -f "$HEADER"
-
-          DEST="thirdparty/sherpa-onnx"
-          mkdir -p "$DEST/sherpa-onnx/c-api"
-          cp "$HEADER" "$DEST/sherpa-onnx/c-api/c-api.h"
-
+          mkdir -p thirdparty/sherpa-onnx/sherpa-onnx/c-api
+          cp "$HEADER" thirdparty/sherpa-onnx/sherpa-onnx/c-api/c-api.h
           for spec in arm64-v8a:arm64 armeabi-v7a:arm32 x86_64:x86_64; do
             ABI="${spec%%:*}"
             ARCH="${spec##*:}"
-
-            SHERPA="$DEST/jniLibs/$ABI/libsherpa-onnx-c-api.so"
-            ORT="$DEST/jniLibs/$ABI/libonnxruntime.so"
-
+            SHERPA="thirdparty/sherpa-onnx/jniLibs/$ABI/libsherpa-onnx-c-api.so"
+            ORT="thirdparty/sherpa-onnx/jniLibs/$ABI/libonnxruntime.so"
             test -f "$SHERPA"
             test -f "$ORT"
-
-            mkdir -p "$DEST/build/android/$ARCH"
-            cp "$SHERPA" "$DEST/build/android/$ARCH/libsherpa-onnx-c-api.so"
-            cp "$ORT" "$DEST/build/android/$ARCH/libonnxruntime.so"
+            mkdir -p "thirdparty/sherpa-onnx/build/android/$ARCH"
+            cp "$SHERPA" "thirdparty/sherpa-onnx/build/android/$ARCH/libsherpa-onnx-c-api.so"
+            cp "$ORT" "thirdparty/sherpa-onnx/build/android/$ARCH/libonnxruntime.so"
           done
-      - name: Configure Android SDK and NDK
+      - name: Install Android NDK
         shell: bash
         run: |
-          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          test -d "$SDK_ROOT"
-
-          NDK_ROOT="$(find "$SDK_ROOT/ndk" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -1)"
-          if [[ -z "$NDK_ROOT" && -d "$SDK_ROOT/ndk-bundle" ]]; then
-            NDK_ROOT="$SDK_ROOT/ndk-bundle"
+          set -Eeuo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          test -d "$SDK"
+          if [[ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]]; then
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          else
+            MANAGER="$SDK/cmdline-tools/16.0/bin/sdkmanager"
           fi
-          test -n "$NDK_ROOT"
-
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_ROOT=$NDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_HOME=$NDK_ROOT" >> "$GITHUB_ENV"
+          test -x "$MANAGER"
+          yes | "$MANAGER" --licenses >/dev/null 2>&1 || true
+          "$MANAGER" "ndk;28.1.13356709"
+          NDK="$SDK/ndk/28.1.13356709"
+          test -d "$NDK/toolchains/llvm/prebuilt/linux-x86_64"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
+          echo "NDK_ROOT=$NDK" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK=$NDK" >> "$GITHUB_ENV"
       - name: Build Android arm64-v8a
+        env:
+          ANDROID_NDK_ROOT: /usr/local/lib/android/sdk/ndk/28.1.13356709
+          ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/28.1.13356709
+          ANDROID_NDK: /usr/local/lib/android/sdk/ndk/28.1.13356709
+          NDK_ROOT: /usr/local/lib/android/sdk/ndk/28.1.13356709
         run: scons platform=android target=template_release arch=arm64 sherpa_onnx=yes
       - name: Build Android armeabi-v7a
+        env:
+          ANDROID_NDK_ROOT: /usr/local/lib/android/sdk/ndk/28.1.13356709
+          ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/28.1.13356709
+          ANDROID_NDK: /usr/local/lib/android/sdk/ndk/28.1.13356709
+          NDK_ROOT: /usr/local/lib/android/sdk/ndk/28.1.13356709
         run: scons platform=android target=template_release arch=arm32 sherpa_onnx=yes
       - name: Build Android x86_64
+        env:
+          ANDROID_NDK_ROOT: /usr/local/lib/android/sdk/ndk/28.1.13356709
+          ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/28.1.13356709
+          ANDROID_NDK: /usr/local/lib/android/sdk/ndk/28.1.13356709
+          NDK_ROOT: /usr/local/lib/android/sdk/ndk/28.1.13356709
         run: scons platform=android target=template_release arch=x86_64 sherpa_onnx=yes
       - name: Publish Android libraries
         run: python tools/publish_libs.py
@@ -364,11 +371,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          mkdir -p \
-            addons/voiceprint/lib/linux/x86_64 \
-            addons/voiceprint/lib/windows/x86_64 \
-            addons/voiceprint/lib/macos \
-            addons/voiceprint/lib/android
+          mkdir -p addons/voiceprint/lib/linux/x86_64 addons/voiceprint/lib/windows/x86_64 addons/voiceprint/lib/macos addons/voiceprint/lib/android
           cp -a build-artifacts/voiceprint-linux-x86_64/. addons/voiceprint/lib/linux/x86_64/
           cp -a build-artifacts/voiceprint-windows-x86_64/. addons/voiceprint/lib/windows/x86_64/
           cp -a build-artifacts/voiceprint-macos/. addons/voiceprint/lib/macos/
